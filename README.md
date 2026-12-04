@@ -9,7 +9,7 @@ cd /agent/qa-casebook
 env -u DATABASE_URL npm run dev
 ```
 
-打开 http://127.0.0.1:3000 。未配置 Google OAuth 时使用「开发登录」或邮箱注册。
+打开 http://127.0.0.1:3000 。本地可用「开发登录」或邮箱注册；发布环境必须配置 `AUTH_SECRET`，开发登录不可用。
 
 ## 环境变量（发布后在 Cursor Secrets 配置）
 
@@ -17,9 +17,9 @@ env -u DATABASE_URL npm run dev
 |------|------|
 | `GOOGLE_CLIENT_ID` | Google OAuth 客户端 ID |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth 客户端密钥 |
-| `AUTH_SECRET` | 会话 JWT 签名密钥（随机长字符串） |
+| `AUTH_SECRET` | **必填（发布）** 会话 JWT 签名密钥（`openssl rand -hex 32`） |
 
-`DATABASE_URL` 由 Cursor `publish-app` 在声明 `cursor-app.json` / migrations 后自动注入，勿手动绑定。
+本地未设置 `AUTH_SECRET` 时，进程会生成临时密钥（重启后会话失效）；**发布环境缺少 `AUTH_SECRET` 会拒绝签发会话**。`DATABASE_URL` 由 Cursor `publish-app` 自动注入，勿手动绑定。
 
 ## Google OAuth 配置步骤（Jerry）
 

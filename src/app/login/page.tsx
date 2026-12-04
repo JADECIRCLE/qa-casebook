@@ -13,13 +13,14 @@ function LoginInner() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [googleOk, setGoogleOk] = useState(false);
+  const [devLoginEnabled, setDevLoginEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const queryError = useMemo(() => {
     const e = params.get("error");
     if (!e) return "";
     const map: Record<string, string> = {
-      google_not_configured: "尚未配置 Google OAuth，请使用开发登录或邮箱密码。",
+      google_not_configured: "尚未配置 Google OAuth，请使用邮箱注册，或在本地使用开发登录。",
       invalid_state: "登录状态校验失败，请重试。",
       token_exchange: "Google 令牌交换失败。",
       profile: "无法读取 Google 资料。",
@@ -33,6 +34,7 @@ function LoginInner() {
       .then((r) => r.json())
       .then((d) => {
         setGoogleOk(Boolean(d.googleConfigured));
+        setDevLoginEnabled(Boolean(d.devLoginEnabled));
         if (d.user) router.replace("/dashboard");
       })
       .catch(() => undefined);
@@ -96,13 +98,13 @@ function LoginInner() {
           </a>
         ) : (
           <div className="sample-banner">
-            当前环境未配置 Google OAuth（示例数据模式）。可用下方开发登录体验完整功能；上线后由 Jerry 在 Cursor Secrets 填入凭证即可启用 Google 登录。
+            当前环境未配置 Google OAuth。请使用下方邮箱注册/登录；本地开发可用「开发登录」快速体验示例数据。
           </div>
         )}
 
-        {!googleOk && (
+        {devLoginEnabled && (
           <button type="button" className="btn btn-amber" style={{ width: "100%", marginTop: "0.75rem" }} onClick={devLogin} disabled={busy}>
-            开发登录（演示账号）
+            开发登录（仅本地）
           </button>
         )}
 

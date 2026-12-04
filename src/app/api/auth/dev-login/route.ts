@@ -2,21 +2,26 @@ import { NextResponse } from "next/server";
 import {
   createSession,
   ensureDevUser,
-  googleConfigured,
+  isLocalDevRuntime,
   setSessionCookie,
 } from "@/lib/auth";
 import { seedDemoData } from "@/lib/data";
 
 export async function POST() {
-  if (googleConfigured() && process.env.NODE_ENV === "production") {
+  if (!isLocalDevRuntime()) {
     return NextResponse.json(
-      { error: "生产环境已配置 Google 登录，请使用 Google 账号" },
+      { error: "开发登录仅限本地开发环境，发布环境请使用 Google 或邮箱注册" },
       { status: 403 },
     );
   }
-  const user = await ensureDevUser();
-  await seedDemoData(user);
-  const token = await createSession(user);
-  await setSessionCookie(token);
-  return NextResponse.json({ ok: true, user, sample: true });
+  try {
+    const user = await ensureDevUser();
+    await seedDemoData(user);
+    const token = await createSession(user);
+    await setSessionCookie(token);
+    return NextResponse.json({ ok: true, user, sample: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "DEV_LOGIN_FAILED";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }

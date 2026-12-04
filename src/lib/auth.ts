@@ -1,10 +1,15 @@
+import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { sql, newId } from "./db";
 
 const COOKIE = "qa_session";
-const DEV_FALLBACK_SECRET = "local-dev-only-change-me-in-production-32b";
+
+/** True only for local PGlite runs — never when published (DATABASE_URL) or production. */
+export function isLocalDevRuntime(): boolean {
+  return process.env.NODE_ENV !== "production" && !process.env.DATABASE_URL?.trim();
+}
 
 export type SessionUser = {
   id: string;
@@ -22,9 +27,21 @@ type UserRow = {
   avatar_url: string | null;
 };
 
-function secretKey() {
-  const raw = process.env.AUTH_SECRET?.trim() || DEV_FALLBACK_SECRET;
-  return new TextEncoder().encode(raw);
+/** Per-process ephemeral key for local-only runs; never a fixed string in source. */
+let ephemeralLocalSecret: Uint8Array | null = null;
+
+function secretKey(): Uint8Array {
+  const raw = process.env.AUTH_SECRET?.trim();
+  if (raw) return new TextEncoder().encode(raw);
+
+  if (!isLocalDevRuntime()) {
+    throw new Error("AUTH_SECRET is required outside local development");
+  }
+
+  if (!ephemeralLocalSecret) {
+    ephemeralLocalSecret = randomBytes(32);
+  }
+  return ephemeralLocalSecret;
 }
 
 export function googleConfigured(): boolean {
@@ -196,15 +213,26 @@ export async function loginLocalUser(email: string, password: string): Promise<S
   return toSession(user);
 }
 
+/**
+ * Local-only demo identity with no password — usable solely via /api/auth/dev-login.
+ * Never creates a known password that POST /api/auth/login could accept.
+ */
 export async function ensureDevUser(label = "演示工程师"): Promise<SessionUser> {
+  if (!isLocalDevRuntime()) {
+    throw new Error("DEV_LOGIN_DISABLED");
+  }
   const email = "demo@qa-casebook.local";
   const existing = await findUserByEmail(email);
-  if (existing) return toSession(existing);
+  if (existing) {
+    if (existing.password_hash) {
+      await sql("update users set password_hash = null where id = $1", [existing.id]);
+    }
+    return toSession(existing);
+  }
   const id = newId();
-  const passwordHash = await hashPassword("demo1234");
   await sql(
-    "insert into users (id, email, name, password_hash) values ($1, $2, $3, $4)",
-    [id, email, label, passwordHash],
+    "insert into users (id, email, name, password_hash) values ($1, $2, $3, null)",
+    [id, email, label],
   );
   return { id, email, name: label, avatarUrl: null };
 }
