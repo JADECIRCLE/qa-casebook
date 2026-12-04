@@ -88,6 +88,11 @@ export default function RunDetailPage() {
       setError(data.error || "记录失败");
       return;
     }
+    setNotes((prev) => {
+      const next = { ...prev };
+      delete next[runCaseId];
+      return next;
+    });
     await load();
   }
 
@@ -208,17 +213,24 @@ export default function RunDetailPage() {
                   />
                 </div>
                 <div className="result-actions">
-                  {(["pass", "fail", "blocked", "skip"] as const).map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      className={`btn ${r === "pass" ? "btn-primary" : r === "fail" ? "btn-danger" : "btn-secondary"}`}
-                      disabled={busyId === c.id}
-                      onClick={() => record(c.id, r)}
-                    >
-                      {labelStatus(r)}
-                    </button>
-                  ))}
+                  {(["pass", "fail", "blocked", "skip"] as const).map((r) => {
+                    const selected = c.latest_result === r;
+                    const tone =
+                      r === "pass" ? "btn-primary" : r === "fail" ? "btn-danger" : "btn-secondary";
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        className={`btn ${tone}${selected ? " selected" : ""}`}
+                        aria-pressed={selected}
+                        disabled={busyId === c.id}
+                        onClick={() => record(c.id, r)}
+                      >
+                        {labelStatus(r)}
+                        {selected ? " · 当前" : ""}
+                      </button>
+                    );
+                  })}
                 </div>
               </>
             )}
