@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { getSessionUser, googleConfigured, isLocalDevRuntime } from "@/lib/auth";
+import { getSessionUser, isLocalDevRuntime } from "@/lib/auth";
 
 export async function GET() {
   const user = await getSessionUser();
   const localDev = isLocalDevRuntime();
   return NextResponse.json({
     user,
-    googleConfigured: googleConfigured(),
+    googleConfigured: false,
+    googleAuthEnabled: false,
     devLoginEnabled: localDev,
-    authMode: googleConfigured() ? "google" : localDev ? "local-dev" : "email",
+    authMode: localDev ? "local-dev" : "email",
   });
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSessionUser, googleConfigured } from "@/lib/auth";
+import { getSessionUser, isLocalDevRuntime } from "@/lib/auth";
 import { dashboardStats } from "@/lib/data";
 import { formatWhen } from "@/lib/format";
 import { AppChrome } from "@/components/AppChrome";
@@ -14,9 +14,9 @@ export default async function DashboardPage() {
 
   return (
     <AppChrome user={user}>
-      {!googleConfigured() && (
+      {isLocalDevRuntime() && (
         <div className="sample-banner">
-          示例数据模式：Google OAuth 未配置。仪表盘与项目数据保存在本地 PGlite；发布后将使用平台 Postgres，并由 Secrets 启用 Google 登录。
+          本地开发：数据在 PGlite。发布后使用平台 Postgres；当前版本以邮箱登录为主（Google 登录已暂时关闭）。
         </div>
       )}
       <section className="hero-tool">

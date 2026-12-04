@@ -10,7 +10,7 @@ import { seedDemoData } from "@/lib/data";
 export async function POST() {
   if (!isLocalDevRuntime()) {
     return NextResponse.json(
-      { error: "开发登录仅限本地开发环境，发布环境请使用 Google 或邮箱注册" },
+      { error: "开发登录仅限本地开发环境，发布环境请使用邮箱注册/登录" },
       { status: 403 },
     );
   }

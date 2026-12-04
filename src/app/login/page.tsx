@@ -1,39 +1,23 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Suspense } from "react";
 
 function LoginInner() {
   const router = useRouter();
-  const params = useSearchParams();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [googleOk, setGoogleOk] = useState(false);
   const [devLoginEnabled, setDevLoginEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  const queryError = useMemo(() => {
-    const e = params.get("error");
-    if (!e) return "";
-    const map: Record<string, string> = {
-      google_not_configured: "尚未配置 Google OAuth，请使用邮箱注册，或在本地使用开发登录。",
-      invalid_state: "登录状态校验失败，请重试。",
-      token_exchange: "Google 令牌交换失败。",
-      profile: "无法读取 Google 资料。",
-      no_email: "Google 账号未返回邮箱。",
-    };
-    return map[e] || `登录出错：${e}`;
-  }, [params]);
 
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => {
-        setGoogleOk(Boolean(d.googleConfigured));
         setDevLoginEnabled(Boolean(d.devLoginEnabled));
         if (d.user) router.replace("/dashboard");
       })
@@ -88,27 +72,27 @@ function LoginInner() {
       <div className="login-card">
         <div className="brand-mark">Casebook</div>
         <h1>把用例写清楚，把结果记下来</h1>
-        <p className="lead">多人协作的 QA 用例与执行台。支持 Gmail / Google 登录。</p>
+        <p className="lead">多人协作的 QA 用例与执行台。使用邮箱注册或登录。</p>
 
-        {(error || queryError) && <p className="error">{error || queryError}</p>}
-
-        {googleOk ? (
-          <a className="btn btn-primary" href="/api/auth/google/start" style={{ display: "block", textAlign: "center" }}>
-            使用 Google / Gmail 登录
-          </a>
-        ) : (
-          <div className="sample-banner">
-            当前环境未配置 Google OAuth。请使用下方邮箱注册/登录；本地开发可用「开发登录」快速体验示例数据。
-          </div>
-        )}
+        {error && <p className="error">{error}</p>}
 
         {devLoginEnabled && (
-          <button type="button" className="btn btn-amber" style={{ width: "100%", marginTop: "0.75rem" }} onClick={devLogin} disabled={busy}>
-            开发登录（仅本地）
-          </button>
+          <>
+            <div className="sample-banner">
+              本地开发模式：可用「开发登录」快速体验示例数据；发布环境仅支持邮箱注册/登录（Google 登录已暂时关闭）。
+            </div>
+            <button
+              type="button"
+              className="btn btn-amber"
+              style={{ width: "100%", marginTop: "0.75rem" }}
+              onClick={devLogin}
+              disabled={busy}
+            >
+              开发登录（仅本地）
+            </button>
+            <div className="divider">或使用邮箱</div>
+          </>
         )}
-
-        <div className="divider">或使用邮箱</div>
 
         <form onSubmit={onSubmit}>
           {mode === "register" && (

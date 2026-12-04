@@ -23,7 +23,6 @@ type UserRow = {
   email: string;
   name: string;
   password_hash: string | null;
-  google_id: string | null;
   avatar_url: string | null;
 };
 
@@ -42,22 +41,6 @@ function secretKey(): Uint8Array {
     ephemeralLocalSecret = randomBytes(32);
   }
   return ephemeralLocalSecret;
-}
-
-export function googleConfigured(): boolean {
-  return Boolean(
-    process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim(),
-  );
-}
-
-export function appBaseUrl(request?: Request): string {
-  if (process.env.APP_BASE_URL?.trim()) return process.env.APP_BASE_URL.trim().replace(/\/$/, "");
-  if (request) {
-    const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
-    const proto = request.headers.get("x-forwarded-proto") || "http";
-    if (host) return `${proto}://${host}`;
-  }
-  return "http://127.0.0.1:3000";
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -133,60 +116,11 @@ function toSession(row: UserRow): SessionUser {
 }
 
 export async function findUserByEmail(email: string): Promise<UserRow | null> {
-  const rows = await sql<UserRow>("select * from users where lower(email) = lower($1) limit 1", [
-    email,
-  ]);
-  return rows[0] ?? null;
-}
-
-export async function findUserByGoogleId(googleId: string): Promise<UserRow | null> {
-  const rows = await sql<UserRow>("select * from users where google_id = $1 limit 1", [googleId]);
-  return rows[0] ?? null;
-}
-
-export async function upsertGoogleUser(input: {
-  googleId: string;
-  email: string;
-  name: string;
-  avatarUrl?: string | null;
-}): Promise<SessionUser> {
-  const existing = await findUserByGoogleId(input.googleId);
-  if (existing) {
-    await sql(
-      "update users set name = $1, avatar_url = coalesce($2, avatar_url), email = $3 where id = $4",
-      [input.name, input.avatarUrl ?? null, input.email, existing.id],
-    );
-    return {
-      id: existing.id,
-      email: input.email,
-      name: input.name,
-      avatarUrl: input.avatarUrl ?? existing.avatar_url,
-    };
-  }
-  const byEmail = await findUserByEmail(input.email);
-  if (byEmail) {
-    await sql(
-      "update users set google_id = $1, name = $2, avatar_url = coalesce($3, avatar_url) where id = $4",
-      [input.googleId, input.name, input.avatarUrl ?? null, byEmail.id],
-    );
-    return {
-      id: byEmail.id,
-      email: byEmail.email,
-      name: input.name,
-      avatarUrl: input.avatarUrl ?? byEmail.avatar_url,
-    };
-  }
-  const id = newId();
-  await sql(
-    "insert into users (id, email, name, google_id, avatar_url) values ($1, $2, $3, $4, $5)",
-    [id, input.email, input.name, input.googleId, input.avatarUrl ?? null],
+  const rows = await sql<UserRow>(
+    "select id, email, name, password_hash, avatar_url from users where lower(email) = lower($1) limit 1",
+    [email],
   );
-  return {
-    id,
-    email: input.email,
-    name: input.name,
-    avatarUrl: input.avatarUrl ?? null,
-  };
+  return rows[0] ?? null;
 }
 
 export async function registerLocalUser(input: {
